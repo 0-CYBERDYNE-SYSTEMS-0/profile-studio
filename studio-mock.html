@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en" data-hermes-theme="nous">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>The Studio — Profile Designer</title>
+<style>
+  /* ── Hermes desktop theme tokens (mirrors the real app's CSS vars) ── */
+  :root {
+    --background: #0a0a0e;
+    --foreground: #e8e8ee;
+    --muted-foreground: #8a8a98; /* #888 */
+    --accent: #6c8cff;           /* nous blue */
+    --border: #232330;
+    --card: #101018;
+    --card-hover: #14141f;
+    --danger: #ff5470;
+    --success: #48d189;
+    --radius: 12px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+    background: var(--background);
+    color: var(--foreground);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .app {
+    display: grid;
+    grid-template-columns: 208px 1fr;
+    min-height: 100vh;
+    max-width: 1200px;
+    margin: 0 auto;
+    border-left: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+  }
+
+  /* ── LEFT RAIL ── */
+  .rail {
+    border-right: 1px solid var(--border);
+    padding: 16px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .rail-head {
+    font-size: 11px; letter-spacing: .12em; text-transform: uppercase;
+    color: var(--muted-foreground); font-weight: 600;
+    padding: 4px 10px 12px;
+  }
+  .rail-item {
+    display: flex; align-items: center; gap: 9px;
+    padding: 8px 10px; border-radius: 8px; color: var(--muted-foreground);
+    font-size: 13px; cursor: pointer; transition: background .12s, color .12s;
+  }
+  .rail-item:hover { background: var(--card-hover); color: var(--foreground); }
+  .rail-item.active { background: var(--card); color: var(--foreground); }
+  .rail-item .ico { width: 16px; text-align: center; font-size: 14px; }
+  .rail-section {
+    margin-top: 18px; padding: 4px 10px 6px;
+    font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--muted-foreground); opacity: .75; font-weight: 600;
+  }
+  .rail-profile {
+    display: flex; align-items: center; gap: 9px;
+    padding: 7px 10px; border-radius: 8px; cursor: pointer;
+    color: var(--muted-foreground); font-size: 12.5px;
+    transition: background .12s, color .12s;
+  }
+  .rail-profile:hover { background: var(--card-hover); color: var(--foreground); }
+  .rail-profile.active { background: var(--card); color: var(--foreground); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+
+  /* ── MAIN ── */
+  .main { padding: 22px 28px 48px; }
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 26px;
+  }
+  .topbar h1 { font-size: 20px; font-weight: 680; letter-spacing: -.01em; }
+  .topbar .sub { color: var(--muted-foreground); font-size: 12.5px; margin-top: 2px; }
+  .topbar-actions { display: flex; gap: 8px; align-items: center; }
+
+  .btn {
+    border: 1px solid var(--border); background: var(--card);
+    color: var(--foreground); padding: 8px 14px; border-radius: 9px;
+    font-size: 13px; font-weight: 540; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 7px;
+    transition: background .12s, border .12s, transform .05s;
+  }
+  .btn:hover { background: var(--card-hover); border-color: #2e2e3e; }
+  .btn:active { transform: translateY(1px); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #0a0a0e; font-weight: 640; }
+  .btn.primary:hover { filter: brightness(1.08); background: var(--accent); }
+  .btn.ghost { background: transparent; border-color: transparent; color: var(--muted-foreground); }
+  .btn.ghost:hover { color: var(--foreground); background: var(--card-hover); border-color: var(--border); }
+
+  /* ── ROSTER GRID ── */
+  .roster-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(272px, 1fr));
+    gap: 14px;
+  }
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 16px; position: relative;
+    cursor: pointer; transition: background .12s, border .12s, transform .1s, box-shadow .12s;
+    overflow: hidden;
+  }
+  .card:hover { background: var(--card-hover); border-color: #2f2f40; transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+  .card.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 8px 24px rgba(0,0,0,.4); }
+  .card-accent { position: absolute; top: 0; left: 0; right: 0; height: 3px; }
+
+  .card-head { display: flex; align-items: center; gap: 11px; margin-bottom: 12px; }
+  .avatar {
+    width: 38px; height: 38px; border-radius: 10px;
+    display: grid; place-items: center; font-weight: 700; font-size: 16px;
+    color: #0a0a0e; flex-shrink: 0;
+  }
+  .card-title { font-weight: 640; font-size: 14.5px; letter-spacing: -.01em; }
+  .card-role {
+    font-size: 11.5px; color: var(--muted-foreground);
+    margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 170px;
+  }
+  .card-status { margin-left: auto; display: flex; align-items: center; gap: 5px; }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; }
+  .status-txt { font-size: 10.5px; color: var(--muted-foreground); }
+
+  .card-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  .chip {
+    font-size: 10.5px; padding: 3px 8px; border-radius: 6px;
+    background: rgba(255,255,255,.05); border: 1px solid var(--border);
+    color: var(--muted-foreground); display: inline-flex; align-items: center; gap: 5px;
+    font-weight: 540;
+  }
+  .chip.brain { color: #9db1ff; border-color: rgba(108,140,255,.25); background: rgba(108,140,255,.08); }
+
+  .card-footer {
+    display: flex; align-items: center; justify-content: space-between;
+    padding-top: 12px; border-top: 1px solid var(--border);
+  }
+  .card-footer .meta { font-size: 11px; color: var(--muted-foreground); }
+  .card-actions { display: flex; gap: 4px; opacity: 0; transition: opacity .12s; }
+  .card:hover .card-actions, .card.selected .card-actions { opacity: 1; }
+  .icon-btn {
+    width: 26px; height: 26px; border-radius: 7px; border: 1px solid transparent;
+    background: transparent; color: var(--muted-foreground); cursor: pointer;
+    display: grid; place-items: center; font-size: 13px; transition: background .1s, color .1s;
+  }
+  .icon-btn:hover { background: var(--card-hover); color: var(--foreground); border-color: var(--border); }
+  .icon-btn.danger:hover { color: var(--danger); border-color: rgba(255,84,112,.4); background: rgba(255,84,112,.1); }
+
+  .new-card {
+    border: 1px dashed #2f2f40; border-radius: var(--radius); background: transparent;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 9px; min-height: 168px; color: var(--muted-foreground); cursor: pointer;
+    transition: border .12s, color .12s, background .12s;
+  }
+  .new-card:hover { border-color: var(--accent); color: var(--foreground); background: var(--card-hover); }
+  .new-card .plus { width: 38px; height: 38px; border-radius: 50%; background: var(--card-hover); border: 1px solid var(--border); display: grid; place-items: center; font-size: 18px; }
+
+  /* ── IDENTITY SHEET ── */
+  .sheet-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.55); backdrop-filter: blur(3px); z-index: 50; }
+  .sheet {
+    position: fixed; top: 0; right: 0; bottom: 0; width: 560px;
+    background: var(--background); border-left: 1px solid var(--border);
+    z-index: 60; box-shadow: -20px 0 60px rgba(0,0,0,.5);
+    display: flex; flex-direction: column; animation: slidein .22s ease;
+  }
+  @keyframes slidein { from { transform: translateX(30px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+  .sheet-head {
+    padding: 18px 22px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 13px; flex-shrink: 0;
+  }
+  .sheet-head .cancel { margin-left: auto; }
+  .sheet-scroll { overflow-y: auto; flex: 1; padding: 20px 22px 40px; }
+
+  .section { margin-bottom: 26px; }
+  .section-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .section-head .lbl { font-size: 13px; font-weight: 640; letter-spacing: -.01em; }
+  .section-head .desc { font-size: 11.5px; color: var(--muted-foreground); margin-top: 1px; }
+  .mode-toggle { display: inline-flex; background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 2px; }
+  .mode-toggle button {
+    border: 0; background: transparent; color: var(--muted-foreground);
+    font-size: 11px; font-weight: 600; padding: 5px 12px; border-radius: 6px;
+    cursor: pointer; display: flex; align-items: center; gap: 5px;
+  }
+  .mode-toggle button.on { background: var(--card-hover); color: var(--foreground); }
+  .mode-toggle button.on::before { content: '↗'; font-size: 9px; color: var(--accent); }
+
+  .field { margin-bottom: 13px; }
+  .field label { font-size: 11.5px; color: var(--muted-foreground); font-weight: 600; display: block; margin-bottom: 5px; }
+  .input, .textarea, .select {
+    width: 100%; background: var(--card); border: 1px solid var(--border);
+    border-radius: 9px; color: var(--foreground); padding: 9px 12px;
+    font-size: 13px; font-family: inherit; transition: border .12s, box-shadow .12s;
+  }
+  .input:focus, .textarea:focus, .select:focus {
+    outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(108,140,255,.15);
+  }
+  .textarea { min-height: 88px; resize: vertical; line-height: 1.5; }
+  .mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12px; }
+  .hint { font-size: 10.5px; color: var(--muted-foreground); margin-top: 4px; line-height: 1.4; }
+
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
+
+  /* SOUL generator */
+  .persona-gen { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 13px; }
+  .persona-gen .pg-head { font-size: 12px; font-weight: 640; margin-bottom: 9px; display: flex; align-items: center; gap: 7px; }
+  .persona-gen .pg-head .spark { color: var(--accent); }
+  .preview {
+    border: 1px solid var(--border); border-radius: 10px; padding: 14px;
+    background: var(--card); margin-top: 11px; opacity: 0; max-height: 0; overflow: hidden;
+    transition: opacity .2s, max-height .2s;
+  }
+  .preview.show { opacity: 1; max-height: 500px; }
+  .preview .pv-card { display: flex; gap: 11px; align-items: center; margin-bottom: 9px; }
+
+  /* model picker */
+  .model-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .model-opt {
+    border: 1px solid var(--border); background: var(--card); border-radius: 10px;
+    padding: 11px 13px; cursor: pointer; transition: border .12s, background .12s;
+  }
+  .model-opt:hover { background: var(--card-hover); }
+  .model-opt.on { border-color: var(--accent); background: rgba(108,140,255,.07); }
+  .model-opt .mn { font-weight: 620; font-size: 13px; }
+  .model-opt .mp { font-size: 11px; color: var(--muted-foreground); margin-top: 2px; }
+  .model-opt .badge { position: absolute; top: 10px; right: 10px; }
+  .model-group-label { font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted-foreground); opacity: .8; margin: 12px 0 7px; font-weight: 600; }
+
+  .row-toggle { display: flex; align-items: center; justify-content: space-between; padding: 11px 0; border-bottom: 1px solid var(--border); }
+  .row-toggle:last-child { border-bottom: 0; }
+  .row-toggle .rt-l { font-size: 13px; font-weight: 540; }
+  .row-toggle .rt-s { font-size: 11px; color: var(--muted-foreground); }
+
+  .switch { position: relative; width: 38px; height: 22px; flex-shrink: 0; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .switch .slider {
+    position: absolute; inset: 0; background: var(--border); border-radius: 22px; transition: background .15s;
+  }
+  .switch .slider::before {
+    content: ""; position: absolute; width: 16px; height: 16px; left: 3px; top: 3px;
+    background: var(--background); border-radius: 50%; transition: transform .15s;
+  }
+  .switch input:checked + .slider { background: var(--accent); }
+  .switch input:checked + .slider::before { transform: translateX(16px); background: #0a0a0e; }
+
+  .danger-zone { border: 1px solid rgba(255,84,112,.3); border-radius: 10px; padding: 14px; }
+  .danger-zone .dz-head { font-size: 12px; font-weight: 640; color: var(--danger); margin-bottom: 9px; }
+  .dz-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid rgba(255,84,112,.12); }
+  .dz-row:first-of-type { border-top: 0; }
+  .dz-row .dz-l { font-size: 12.5px; }
+  .dz-row .dz-s { font-size: 11px; color: var(--muted-foreground); }
+  .btn.danger { background: transparent; border-color: rgba(255,84,112,.45); color: var(--danger); }
+  .btn.danger:hover { background: rgba(255,84,112,.12); }
+
+  .toast {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    background: var(--card); border: 1px solid var(--border); padding: 11px 18px;
+    border-radius: 10px; font-size: 13px; box-shadow: 0 10px 30px rgba(0,0,0,.5);
+    display: flex; align-items: center; gap: 9px; z-index: 100;
+  }
+  .toast .t-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); }
+
+  /* ── CODE MOCK (CLI escape hatch) ── */
+  .code-block {
+    background: #0d0d14; border: 1px solid var(--border); border-radius: 9px;
+    padding: 11px 13px; font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 11.5px; color: #c8c8d4; line-height: 1.6; overflow-x: auto; white-space: pre;
+    position: relative;
+  }
+  .copy-btn {
+    position: absolute; top: 8px; right: 8px; background: var(--card-hover); border: 1px solid var(--border);
+    color: var(--muted-foreground); font-size: 10px; padding: 3px 8px; border-radius: 6px; cursor: pointer;
+  }
+
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { background: #2a2a38; border-radius: 10px; border: 2px solid var(--background); }
+  ::-webkit-scrollbar-track { background: transparent; }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- LEFT RAIL -->
+  <div class="rail">
+    <div class="rail-head">Hermes</div>
+    <div class="rail-item active"><span class="ico">◆</span> Chat</div>
+    <div class="rail-item"><span class="ico">○</span> Sessions</div>
+
+    <div class="rail-section">Studio</div>
+    <div class="rail-profile active" style="color:var(--foreground);font-weight:600;"><span class="dot" style="background:#6c8cff"></span> Profile Studio</div>
+
+    <div class="rail-section">Agents</div>
+    <!-- persona cards as rows with real profileColor hsl -->
+    <div class="rail-profile"><span class="dot" style="background:hsl(205 68% 58%)"></span> agency</div>
+    <div class="rail-profile"><span class="dot" style="background:hsl(28 68% 58%)"></span> front-end</div>
+    <div class="rail-profile"><span class="dot" style="background:hsl(262 68% 58%)"></span> cofounder</div>
+    <div class="rail-profile"><span class="dot" style="background:hsl(120 68% 58%)"></span> closer</div>
+
+    <div style="margin-top:auto;display:flex;flex-direction:column;gap:2px;">
+      <div class="rail-item"><span class="ico">⚙</span> Settings</div>
+      <div class="rail-item"><span class="ico">+</span> New Profile</div>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main">
+    <div class="topbar">
+      <div>
+        <h1>Profile Studio</h1>
+        <div class="sub">Your agents are people, not YAML files. Cast them, tune their brains, shape their souls.</div>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn ghost"><span>⌕</span> Search</button>
+        <button class="btn"><span>⌄</span> Density</button>
+        <button class="btn primary"><span>+</span> New Profile</button>
+      </div>
+    </div>
+
+    <!-- ROSTER -->
+    <div class="roster-grid">
+      <!-- card / agency-publisher -->
+      <div class="card selected" onclick="openSheet('agency')">
+        <div class="card-accent" style="background:hsl(205 68% 58%)"></div>
+        <div class="card-head">
+          <div class="avatar" style="background:hsl(205 68% 58%)">AG</div>
+          <div>
+            <div class="card-title">agency-publisher</div>
+            <div class="card-role">Publishes campaigns · ads, social, email</div>
+          </div>
+          <div class="card-status"><span class="status-dot" style="background:var(--success)"></span><span class="status-txt">live</span></div>
+        </div>
+        <div class="card-chips">
+          <span class="chip brain">◆ qwen3.8-max</span>
+          <span class="chip">12 skills</span>
+          <span class="chip">custom</span>
+        </div>
+        <div class="card-footer">
+          <span class="meta">soul · 3.2k chars</span>
+          <div class="card-actions">
+            <button class="icon-btn" title="Duplicate">⧉</button>
+            <button class="icon-btn danger" title="Delete">🗑</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- card / front-end -->
+      <div class="card" onclick="openSheet('front-end')">
+        <div class="card-accent" style="background:hsl(28 68% 58%)"></div>
+        <div class="card-head">
+          <div class="avatar" style="background:hsl(28 68% 58%)">FE</div>
+          <div>
+            <div class="card-title">front-end-developer</div>
+            <div class="card-role">Vesper · exquisite UI, no emoji</div>
+          </div>
+          <div class="card-status"><span class="status-dot" style="background:var(--muted-foreground)"></span><span class="status-txt">idle</span></div>
+        </div>
+        <div class="card-chips">
+          <span class="chip brain">◆ deepseek-v4</span>
+          <span class="chip">9 skills</span>
+        </div>
+        <div class="card-footer">
+          <span class="meta">soul · 4.8k chars</span>
+          <div class="card-actions">
+            <button class="icon-btn" title="Duplicate">⧉</button>
+            <button class="icon-btn danger" title="Delete">🗑</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- card / cofounder -->
+      <div class="card" onclick="openSheet('cofounder')">
+        <div class="card-accent" style="background:hsl(262 68% 58%)"></div>
+        <div class="card-head">
+          <div class="avatar" style="background:hsl(262 68% 58%)">CF</div>
+          <div>
+            <div class="card-title">cofounder</div>
+            <div class="card-role">Strategic director · orchestrates agents</div>
+          </div>
+          <div class="card-status"><span class="status-dot" style="background:var(--success)"></span><span class="status-txt">live</span></div>
+        </div>
+        <div class="card-chips">
+          <span class="chip brain">◆ qwen3.8-max</span>
+          <span class="chip">18 skills</span>
+        </div>
+        <div class="card-footer">
+          <span class="meta">soul · 6.1k chars</span>
+          <div class="card-actions">
+            <button class="icon-btn" title="Duplicate">⧉</button>
+            <button class="icon-btn danger" title="Delete">🗑</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- NEW -->
+      <div class="new-card" onclick="openSheet('new')">
+        <div class="plus">+</div>
+        <div>New Profile</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- IDENTITY SHEET -->
+<div class="sheet-overlay" id="overlay" onclick="closeSheet()"></div>
+<div class="sheet" id="sheet">
+  <div class="sheet-head">
+    <div class="avatar" id="sh-avatar" style="background:hsl(205 68% 58%)">AG</div>
+    <div>
+      <div style="font-weight:660;font-size:15.5px;letter-spacing:-.01em;" id="sh-name">agency-publisher</div>
+      <div style="font-size:11.5px;color:var(--muted-foreground)" id="sh-status">live · local</div>
+    </div>
+    <button class="btn ghost cancel" onclick="closeSheet()">✕</button>
+  </div>
+
+  <div class="sheet-scroll">
+    <!-- IDENTITY -->
+    <div class="section">
+      <div class="section-head">
+        <div><div class="lbl">Identity</div><div class="desc">What this agent is called</div></div>
+        <div class="mode-toggle"><button class="on">Guided</button><button>Raw</button></div>
+      </div>
+      <div class="field"><label>Profile name</label><input class="input mono" value="agency-publisher" /></div>
+      <div class="field-row">
+        <div class="field"><label>Accent color</label><input class="input" value="hsl(205 68% 58%)" /></div>
+        <div class="field"><label>Status</label><div class="select" style="display:flex;align-items:center;justify-content:space-between">live <span style="color:var(--muted-foreground)">⌄</span></div></div>
+      </div>
+    </div>
+
+    <!-- PERSONALITY -->
+    <div class="section">
+      <div class="section-head">
+        <div><div class="lbl">Personality</div><div class="desc">The SOUL — who they are</div></div>
+        <div class="mode-toggle"><button class="on" id="pg-on">Guided</button><button id="pg-raw">Raw</button></div>
+      </div>
+      <div id="pg-guided">
+        <div class="persona-gen">
+          <div class="pg-head"><span class="spark">✦</span> Describe them in plain English</div>
+          <textarea class="textarea" placeholder="e.g.  A strategic co-founder. Blunt, direct, no filler. Pushes back with evidence. Swears when it lands. Protects the user's time."></textarea>
+          <div class="hint">The Studio writes the full structured SOUL for you — voice, rules, boundaries, personality.</div>
+          <button class="btn" style="margin-top:10px"><span>✦</span> Generate SOUL</button>
+        </div>
+        <div class="preview show" id="pg-preview">
+          <div class="pv-card">
+            <div class="avatar" style="background:hsl(205 68% 58%)">AG</div>
+            <div>
+              <div style="font-weight:640;font-size:13.5px">agency-publisher</div>
+              <div style="font-size:11px;color:var(--muted-foreground)">Strategic · blunt · evidence-driven</div>
+            </div>
+          </div>
+          <div style="font-size:11.5px;color:var(--muted-foreground);line-height:1.6">
+            <div style="color:var(--foreground);font-weight:600">Preview — what this agent will be like:</div>
+            <span style="color:var(--accent)"># Persona</span><br>
+            Strategic co-founder. Concise, direct, technical.<br>
+            <span style="color:var(--accent)"># Rules</span><br>
+            Openly disagrees with evidence. No filler. No corporate drone.<br>
+            <span style="color:var(--accent)"># Boundaries</span><br>
+            Asks before external actions. Never guesses.
+          </div>
+        </div>
+      </div>
+      <div id="pg-raw" style="display:none">
+        <div class="field"><label>SOUL.md (raw)</label><textarea class="textarea mono" style="min-height:180px"># SOUL.md - Who I am.
+
+## You are agency-publisher
+Strategic director for the Farm Friend ad agency...</textarea></div>
+        <div class="hint">Direct editor. Changes commit verbatim.</div>
+      </div>
+    </div>
+
+    <!-- BRAIN -->
+    <div class="section">
+      <div class="section-head">
+        <div><div class="lbl">Brain</div><div class="desc">The model that thinks for them</div></div>
+        <div class="mode-toggle"><button class="on" id="br-on">Simple</button><button id="br-raw">Advanced</button></div>
+      </div>
+      <div id="br-simple">
+        <div class="model-group-label">Fast</div>
+        <div class="model-grid">
+          <div class="model-opt on" onclick="pickModel(this)"><div class="mn">qwen3.8-max</div><div class="mp">custom · qwen-token-plan</div></div>
+          <div class="model-opt" onclick="pickModel(this)"><div class="mn">deepseek-v4-pro</div><div class="mp">deepseek</div></div>
+        </div>
+        <div class="model-group-label">Smart</div>
+        <div class="model-grid">
+          <div class="model-opt" onclick="pickModel(this)"><div class="mn">claude-sonnet-4</div><div class="mp">anthropic</div></div>
+          <div class="model-opt" onclick="pickModel(this)"><div class="mn">gpt-4o</div><div class="mp">openai</div></div>
+        </div>
+        <div class="model-group-label">Local / Free</div>
+        <div class="model-grid">
+          <div class="model-opt" onclick="pickModel(this)"><div class="mn">Qwen3.8-27B</div><div class="mp">local · free</div></div>
+          <div class="model-opt" onclick="pickModel(this)"><div class="mn">MiniMax-M2.7</div><div class="mp">minimax</div></div>
+        </div>
+      </div>
+      <div id="br-raw" style="display:none">
+        <div class="field-row">
+          <div class="field"><label>Provider</label><input class="input mono" value="custom:qwen-token-plan" /></div>
+          <div class="field"><label>Model</label><input class="input mono" value="qwen3.8-max-preview" /></div>
+        </div>
+        <div class="field"><label>Base URL <span style="color:var(--muted-foreground);font-weight:400">(custom/local)</span></label><input class="input mono" value="https://api.qwen.ai/v1" /></div>
+        <div class="field"><label>API key</label><input class="input mono" type="password" value="sk-••••••••••••" /></div>
+        <button class="btn"><span>⟳</span> Live-test this model</button>
+        <div class="row-toggle" style="margin-top:12px;border-top:1px solid var(--border)"><div><div class="rt-l">Vision</div><div class="rt-s">qwen3.5-4b · local</div></div><label class="switch"><input type="checkbox" checked/><span class="slider"></span></label></div>
+        <div class="row-toggle"><div><div class="rt-l">Compression</div><div class="rt-s">qwen3.5-4b · local</div></div><label class="switch"><input type="checkbox" checked/><span class="slider"></span></label></div>
+      </div>
+    </div>
+
+    <!-- SKILLS -->
+    <div class="section">
+      <div class="section-head">
+        <div><div class="lbl">Skills & Capabilities</div><div class="desc">12 skills loaded</div></div>
+      </div>
+      <div class="row-toggle"><div><div class="rt-l">Web · Terminal · File</div><div class="rt-s">core toolsets enabled</div></div><span style="color:var(--muted-foreground)">›</span></div>
+      <div class="row-toggle"><div><div class="rt-l">Memory</div><div class="rt-s">persistent cross-session</div></div><label class="switch"><input type="checkbox" checked/><span class="slider"></span></label></div>
+    </div>
+
+    <!-- ADVANCED / CONFIG -->
+    <div class="section">
+      <div class="section-head">
+        <div><div class="lbl">Advanced config</div><div class="desc">Deep settings · max_turns, terminal, model</div></div>
+      </div>
+      <div class="code-block"><span style="color:var(--muted-foreground)"># Doesn't reach via API — copy-paste into your terminal</span>
+hermes --profile agency-publisher config set agent.max_turns 90
+hermes --profile agency-publisher config set terminal.timeout 180
+hermes --profile agency-publisher config set memory.memory_enabled true
+<span class="copy-btn">Copy</span></div>
+      <div class="hint">Phase 2 deep-links these into a live editor. For now, they're one click away.</div>
+    </div>
+
+    <!-- DANGER -->
+    <div class="section">
+      <div class="section-head"><div class="lbl">Danger Zone</div></div>
+      <div class="danger-zone">
+        <div class="dz-row"><div><div class="dz-l">Duplicate</div><div class="dz-s">Clone this persona as a starting point</div></div><button class="btn">⧉ Duplicate</button></div>
+        <div class="dz-row"><div><div class="dz-l">Export</div><div class="dz-s">Download as .tar.gz</div></div><button class="btn">⬇ Export</button></div>
+        <div class="dz-row"><div><div class="dz-l">Delete</div><div class="dz-s">Permanent. Cannot be undone.</div></div><button class="btn danger">🗑 Delete</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" style="display:none" id="toast"><span class="t-dot"></span><span id="toast-txt">Saved</span></div>
+
+<script>
+  function openSheet(name){
+    document.getElementById('overlay').style.display='block';
+    document.getElementById('sheet').style.display='flex';
+  }
+  function closeSheet(){ document.getElementById('overlay').style.display='none'; document.getElementById('sheet').style.display='none'; }
+  function pickModel(el){ document.querySelectorAll('.model-opt').forEach(x=>x.classList.remove('on')); el.classList.add('on'); }
+
+  // simple/advanced toggles (personality)
+  document.getElementById('pg-raw').onclick=()=>{ document.getElementById('pg-guided').style.display='none'; document.getElementById('pg-raw').style.display='block'; document.getElementById('pg-on').classList.remove('on'); document.getElementById('pg-raw').classList.add('on'); };
+  document.getElementById('pg-on').onclick=()=>{ document.getElementById('pg-guided').style.display='block'; document.getElementById('pg-raw').style.display='none'; document.getElementById('pg-raw').classList.remove('on'); document.getElementById('pg-on').classList.add('on'); };
+
+  // brain toggle
+  document.getElementById('br-raw').onclick=()=>{ document.getElementById('br-simple').style.display='none'; document.getElementById('br-raw').style.display='block'; document.getElementById('br-on').classList.remove('on'); document.getElementById('br-raw').classList.add('on'); };
+  document.getElementById('br-on').onclick=()=>{ document.getElementById('br-simple').style.display='block'; document.getElementById('br-raw').style.display='none'; document.getElementById('br-raw').classList.remove('on'); document.getElementById('br-on').classList.add('on'); };
+</script>
+</body>
+</html>
