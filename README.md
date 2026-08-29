@@ -24,6 +24,10 @@ Hermes hot-reloads plugins within seconds. Look for **Studio** in the left sideb
   - **Danger zone** — duplicate or delete profiles behind confirmation dialogs
 - **REST bridge** — talks to the Hermes `/api/profiles` surface with the app's own 60s timeout so profile-heavy installs load completely.
 
+## Teams integration
+
+Designs the workflow between Profile Studio (cast your agents) and the **Bot Teams** plugin (`0-CYBERDYNE-SYSTEMS-0/hermes-teams`): design a person once in the Studio, cast them into any team with two clicks, one source of truth per person. See [INTEGRATION.md](INTEGRATION.md).
+
 ## Tech notes
 
 - Single-file plain-ESM desktop plugin (`plugin.js`), no build step, no dependencies beyond `@hermes/plugin-sdk`
