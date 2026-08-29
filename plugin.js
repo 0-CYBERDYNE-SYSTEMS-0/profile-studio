@@ -813,17 +813,31 @@ const PSTUDIO_CAST_PING_KEY = 'hermes.plugin.bot-teams.castPing'
 let pstudioLastPingAt = 0
 
 /**
+ * Pure: the deep-link URL for casting a persona into Bot Teams, or null when
+ * the name is not a valid profile name. Singleton rule lives here so the
+ * click handler and the tests share one definition.
+ */
+function pstudioCastUrl(name) {
+  const profile = String(name || '').trim()
+  if (!profile || !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(profile)) return null
+  return '/teams?addMember=' + encodeURIComponent(profile)
+}
+
+/**
  * Cast this persona into a Bot Teams kit: deep-link to the Teams route with
  * ?addMember=<name>. Teams shows a confirmation panel — the user always
  * picks the kit; a query param never mutates a kit silently.
  */
 function pstudioCastInTeam(name) {
-  const profile = String(name || '').trim()
-  if (!profile) return
+  const url = pstudioCastUrl(name)
+  if (!url) {
+    host.notify({ kind: 'warning', message: 'Invalid profile name.' })
+    return
+  }
   try {
-    host.navigate('/teams?addMember=' + encodeURIComponent(profile))
+    host.navigate(url)
     haptic('tap')
-    host.notify({ kind: 'info', message: `Casting @${profile} — pick a team in Bot Teams.` })
+    host.notify({ kind: 'info', message: `Casting @${String(name).trim()} — pick a team in Bot Teams.` })
   } catch (err) {
     host.notifyError(err, 'Cast in a team')
   }
