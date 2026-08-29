@@ -406,6 +406,7 @@ function PstudioCard({ p }) {
         jsx('span', { children: isDefault ? 'system profile' : 'profile' }),
         jsxs('div', { style: { display: 'flex', gap: 4 }, children: [
           jsx(PstudioIconBtn, { title: 'Duplicate', onClick: e => { e.stopPropagation(); pstudioDuplicate(p.name) }, icon: jsx(icons.Copy, { size: 13 }) }),
+          jsx(PstudioIconBtn, { title: 'Cast in a team', onClick: e => { e.stopPropagation(); pstudioCastInTeam(p.name) }, icon: jsx(icons.Users, { size: 13 }) }),
           isDefault ? null : jsx(PstudioIconBtn, { title: 'Delete', danger: true, onClick: e => { e.stopPropagation(); pstudioDeleteFlow(p.name) }, icon: jsx(icons.Trash2, { size: 13 }) })
         ]})
       ]})
@@ -509,6 +510,10 @@ function PstudioSheet({ name }) {
         ]}),
         jsx(PstudioSheetSection, { title: 'Brain', desc: 'The model that thinks for them', mode: true, modeKey: 'brain', children: [
           $pstudioMode.get().brain === 'simple' ? jsx(PstudioBrainSimple, { name }) : jsx(PstudioBrainAdvanced, { name })
+        ]}),
+        jsx(PstudioSheetSection, { title: 'Teams', desc: 'Cast this persona into a Bot Teams crew', children: [
+          jsx('div', { style: { fontSize: 12, color: 'var(--ui-text-secondary)', lineHeight: 1.5, marginBottom: 10 }, children: 'The team stores a link to this persona — edit the person here, and every team they are cast in stays current. Casting never copies the SOUL.' }),
+          jsx(Button, { variant: 'outline', onClick: () => pstudioCastInTeam(name), children: jsxs('span', { children: [jsx(icons.Users, { size: 14 }), ' Cast in a team…'] }) })
         ]}),
         jsx(PstudioSheetSection, { title: 'Skills & Capabilities', desc: `${p ? p.skill_count : 0} skills loaded`, children: [
           jsx('div', { style: { fontSize: 12, color: 'var(--ui-text-secondary)' }, children: 'Toolset wiring is managed in Settings → Capabilities (Phase 2).' })
@@ -802,6 +807,49 @@ function pstudioNormalizeView(v) { return v === 'list' ? 'list' : 'grid' }
 function pstudioViewKeyStored() { return pstudioStorageRef ? pstudioStorageRef.get($pstudioViewKey, 'grid') : 'grid' }
 function pstudioViewKeyStore(v) { if (pstudioStorageRef) pstudioStorageRef.set($pstudioViewKey, v) }
 
+// ── Bot Teams integration (P1) ─────────────────────────────────────────────
+
+const PSTUDIO_CAST_PING_KEY = 'hermes.plugin.bot-teams.castPing'
+let pstudioLastPingAt = 0
+
+/**
+ * Cast this persona into a Bot Teams kit: deep-link to the Teams route with
+ * ?addMember=<name>. Teams shows a confirmation panel — the user always
+ * picks the kit; a query param never mutates a kit silently.
+ */
+function pstudioCastInTeam(name) {
+  const profile = String(name || '').trim()
+  if (!profile) return
+  try {
+    host.navigate('/teams?addMember=' + encodeURIComponent(profile))
+    haptic('tap')
+    host.notify({ kind: 'info', message: `Casting @${profile} — pick a team in Bot Teams.` })
+  } catch (err) {
+    host.notifyError(err, 'Cast in a team')
+  }
+}
+
+/**
+ * Watch for "Edit in Studio" pings from the Bot Teams plugin. Raw
+ * localStorage is the one channel that crosses plugin namespaces (SDK
+ * storage is namespaced per plugin); Teams writes { profile, at } and we
+ * consume it — remove the key, open the identity sheet, focus the pane.
+ */
+function pstudioStartCastPingWatcher() {
+  const tick = () => {
+    let ping = null
+    try { ping = JSON.parse(localStorage.getItem(PSTUDIO_CAST_PING_KEY) || 'null') } catch { ping = null }
+    if (ping && ping.profile && typeof ping.at === 'number' && ping.at > pstudioLastPingAt) {
+      pstudioLastPingAt = ping.at
+      try { localStorage.removeItem(PSTUDIO_CAST_PING_KEY) } catch { /* noop */ }
+      $pstudioActive.set(ping.profile)
+      host.request('pane.focus', { id: 'profile-studio:pane' }).catch(() => {})
+    }
+  }
+  setInterval(tick, 1200)
+  tick()
+}
+
 // ── register ───────────────────────────────────────────────────────────────
 
 export default {
@@ -814,6 +862,7 @@ export default {
     console.log('[profile-studio] register() fired — pane + palette contributing')
 
     pstudioRefresh()
+    pstudioStartCastPingWatcher()
 
     // Auto-focus our pane so the user sees it immediately
     host.request('pane.focus', { id: 'profile-studio:pane' }).catch(() => {})
