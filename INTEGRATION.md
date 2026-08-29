@@ -1,7 +1,7 @@
 # Profile Studio ⇄ Bot Teams — Integration Spec
 
-**Status:** design — verified against hermes-agent source (`ac6c8028e`) and both plugins' code, Aug 2026
-**Companion repo:** `0-CYBERDYNE-SYSTEMS-0/hermes-teams` (bot-teams plugin)
+**Status:** IMPLEMENTED (P1–P4, Aug 2026) — see git history in both plugin repos; verification: 67 + 32 + 9 harness checks, pointer-member activate scenarios in `scripts/dry-run-activate.mjs`
+**Upstream:** hermes-agent `ac6c8028e` · companion repo: `0-CYBERDYNE-SYSTEMS-0/hermes-teams` (bot-teams plugin)
 
 ---
 
