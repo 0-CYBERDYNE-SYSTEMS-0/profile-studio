@@ -65,6 +65,8 @@ const $pstudioGenerating = atom(false)
 const $pstudioTesting = atom(false)
 const $pstudioTestResult = atom(null)       // { ok, msg } | null
 const $pstudioRefreshing = atom(false)
+const $pstudioSkills = atom([])           // {name, enabled, description, usage, provenance}[]
+const $pstudioSkillsLoading = atom(false)
 
 const $pstudioViewKey = 'profile-studio-view'
 const $pstudioModeKey = 'profile-studio-mode'
@@ -154,6 +156,15 @@ async function pstudioSetSoul(name, content) {
 
 async function pstudioSetModel(name, body) {
   return pstudioApiBare({ path: '/api/model/set', method: 'POST', body: { ...body, profile: name } })
+}
+
+async function pstudioGetSkills(name) {
+  const res = await pstudioApiBare({ path: `/api/skills?profile=${encodeURIComponent(name)}` })
+  return Array.isArray(res) ? res : (res && res.skills) || []
+}
+
+async function pstudioToggleSkill(profile, name, enabled) {
+  return pstudioApiBare({ path: '/api/skills/toggle', method: 'PUT', body: { name, enabled, profile } })
 }
 
 function pstudioRefresh() {
@@ -515,8 +526,8 @@ function PstudioSheet({ name }) {
           jsx('div', { style: { fontSize: 12, color: 'var(--ui-text-secondary)', lineHeight: 1.5, marginBottom: 10 }, children: 'The team stores a link to this persona — edit the person here, and every team they are cast in stays current. Casting never copies the SOUL.' }),
           jsx(Button, { variant: 'outline', onClick: () => pstudioCastInTeam(name), children: jsxs('span', { children: [jsx(icons.Users, { size: 14 }), ' Cast in a team…'] }) })
         ]}),
-        jsx(PstudioSheetSection, { title: 'Skills & Capabilities', desc: `${p ? p.skill_count : 0} skills loaded`, children: [
-          jsx('div', { style: { fontSize: 12, color: 'var(--ui-text-secondary)' }, children: 'Toolset wiring is managed in Settings → Capabilities (Phase 2).' })
+        jsx(PstudioSheetSection, { title: 'Skills & Capabilities', desc: `${p ? p.skill_count : 0} skills loaded — toggle to enable or disable`, children: [
+          jsx(PstudioSkillManager, { name })
         ]}),
         jsx(PstudioSheetSection, { title: 'Advanced config', desc: 'Deep settings beyond the plugin’s reach — one click away', children: [
           jsx(PstudioConfigCliBlock, { name })
@@ -723,6 +734,121 @@ function PstudioBrainAdvanced({ name }) {
       jsx(Button, { onClick: apply, variant: 'default', children: 'Apply' })
     ]}),
     jsx('div', { style: { fontSize: 10.5, color: 'var(--ui-text-tertiary)', marginTop: 8 }, children: 'Model changes apply to NEW sessions, not the one already running.' })
+  ]})
+}
+
+// ── Skills manager ──────────────────────────────────────────────────────────
+
+function PstudioSkillManager({ name }) {
+  useValue($pstudioSkills)
+  useValue($pstudioSkillsLoading)
+  const [localSkills, setLocalSkills] = useState(null) // null = use atom; array = optimistic local
+
+  useEffect(() => {
+    $pstudioSkillsLoading.set(true)
+    pstudioGetSkills(name)
+      .then(skills => { $pstudioSkills.set(skills); setLocalSkills(null) })
+      .catch(err => host.notifyError(err, 'Load skills'))
+      .finally(() => $pstudioSkillsLoading.set(false))
+  }, [name])
+
+  const skills = localSkills !== null ? localSkills : $pstudioSkills.get()
+  const loading = $pstudioSkillsLoading.get()
+  const enabledCount = skills.filter(s => s.enabled).length
+  const totalCount = skills.length
+
+  const toggle = (skillName, enabled) => {
+    // Optimistic update
+    setLocalSkills(skills.map(s => s.name === skillName ? { ...s, enabled } : s))
+    pstudioToggleSkill(name, skillName, enabled)
+      .then(() => {
+        haptic('tap')
+        $pstudioSkills.set($pstudioSkills.get().map(s => s.name === skillName ? { ...s, enabled } : s))
+        setLocalSkills(null)
+      })
+      .catch(err => {
+        host.notifyError(err, 'Toggle skill')
+        // Revert on failure
+        setLocalSkills($pstudioSkills.get())
+      })
+  }
+
+  const selectAll = () => {
+    const target = skills.map(s => ({ ...s, enabled: true }))
+    setLocalSkills(target)
+    // Toggle only the disabled ones
+    const toEnable = skills.filter(s => !s.enabled)
+    Promise.all(toEnable.map(s => pstudioToggleSkill(name, s.name, true)))
+      .then(() => {
+        $pstudioSkills.set($pstudioSkills.get().map(s => ({ ...s, enabled: true })))
+        setLocalSkills(null)
+        haptic('tap')
+        host.notify({ kind: 'success', message: `Enabled all ${totalCount} skills.` })
+      })
+      .catch(err => {
+        host.notifyError(err, 'Select all')
+        setLocalSkills($pstudioSkills.get())
+      })
+  }
+
+  const deselectAll = () => {
+    const target = skills.map(s => ({ ...s, enabled: false }))
+    setLocalSkills(target)
+    const toDisable = skills.filter(s => s.enabled)
+    Promise.all(toDisable.map(s => pstudioToggleSkill(name, s.name, false)))
+      .then(() => {
+        $pstudioSkills.set($pstudioSkills.get().map(s => ({ ...s, enabled: false })))
+        setLocalSkills(null)
+        haptic('tap')
+        host.notify({ kind: 'success', message: `Disabled all ${totalCount} skills.` })
+      })
+      .catch(err => {
+        host.notifyError(err, 'Deselect all')
+        setLocalSkills($pstudioSkills.get())
+      })
+  }
+
+  const provenanceColor = prov => prov === 'hub' ? 'var(--ui-accent)' : prov === 'bundled' ? 'var(--ui-text-secondary)' : 'var(--ui-text-tertiary)'
+  const provenanceLabel = prov => prov === 'hub' ? 'hub' : prov === 'bundled' ? 'bundled' : 'local'
+
+  if (loading) {
+    return jsx('div', { style: { fontSize: 12, color: 'var(--ui-text-secondary)', padding: '8px 0' }, children: 'Loading skills…' })
+  }
+
+  if (!skills.length) {
+    return jsx('div', { style: { fontSize: 12, color: 'var(--ui-text-secondary)', padding: '8px 0' }, children: 'No skills found for this profile.' })
+  }
+
+  return jsxs('div', { children: [
+    // Bulk actions header
+    jsxs('div', { style: { display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }, children: [
+      jsx('span', { style: { fontSize: 12, color: 'var(--ui-text-secondary)', marginRight: 'auto' }, children: `${enabledCount} of ${totalCount} enabled` }),
+      jsx(Button, { variant: 'outline', size: 'sm', onClick: selectAll, children: 'Select All' }),
+      jsx(Button, { variant: 'outline', size: 'sm', onClick: deselectAll, children: 'Deselect All' })
+    ]}),
+    // Skill rows
+    jsxs('div', { style: { display: 'flex', flexDirection: 'column', gap: 6 }, children: skills.map(s => {
+      return jsxs('div', {
+        key: s.name,
+        style: {
+          display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px',
+          borderRadius: 8, border: '1px solid var(--ui-stroke-secondary)',
+          background: s.enabled ? 'var(--ui-surface-2)' : 'var(--ui-surface-1)',
+          opacity: s.enabled ? 1 : 0.65, transition: 'background .15s ease, opacity .15s ease'
+        },
+        children: [
+          jsx(Switch, {
+            checked: s.enabled,
+            onCheckedChange: enabled => toggle(s.name, enabled)
+          }),
+          jsxs('div', { style: { flex: 1, minWidth: 0 }, children: [
+            jsx('div', { style: { fontSize: 12.5, fontWeight: s.enabled ? 620 : 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }, children: s.name }),
+            s.description ? jsx('div', { style: { fontSize: 11, color: 'var(--ui-text-tertiary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginTop: 1 }, children: s.description }) : null
+          ]}),
+          jsx(Badge, { variant: 'subtle', style: { fontSize: 10, color: provenanceColor(s.provenance) }, children: provenanceLabel(s.provenance) })
+        ]
+      })
+    })})
   ]})
 }
 
